@@ -1,8 +1,18 @@
 
 import streamlit as st
 import pandas as pd
-import plotly
-import plotly.express as px
+import subprocess
+import sys
+
+# Install Plotly if it is missing
+try:
+    import plotly.express as px
+except ModuleNotFoundError:
+    subprocess.check_call([
+        sys.executable, "-m", "pip", "install", "plotly"
+    ])
+    import plotly.express as px
+
 from pathlib import Path
 
 # ==================================================
