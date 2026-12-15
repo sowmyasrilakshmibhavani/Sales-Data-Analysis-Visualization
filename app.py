@@ -1,185 +1,157 @@
 
-import streamlit as st
-import pandas as pd
-import subprocess
-import sys
-
-# Install Plotly if it is missing
-try:
-    import plotly.express as px
-except ModuleNotFoundError:
-    subprocess.check_call([
-        sys.executable, "-m", "pip", "install", "plotly"
-    ])
-    import plotly.express as px
-
 from pathlib import Path
 
-# ==================================================
-# 1. PAGE CONFIGURATION
-# ==================================================
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
+
 st.set_page_config(
-    page_title="Sales Intelligence & Analytics",
+    page_title="Sales Data Analysis & Visualization",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# ==================================================
-# 2. DESIGN AND THEME
-# ==================================================
-st.markdown("""
-<style>
-.stApp {
-    background-color: #061B2E;
-    color: #FFFFFF;
-}
 
-header[data-testid="stHeader"] {
-    background-color: #061B2E;
-}
+# --------------------------------------------------
+# LOAD DATA
+# --------------------------------------------------
 
-section[data-testid="stSidebar"] {
-    background-color: #073B70;
-}
-
-section[data-testid="stSidebar"] * {
-    color: #FFFFFF;
-}
-
-h1, h2, h3, p, label {
-    color: #FFFFFF;
-}
-
-[data-testid="stMetric"] {
-    background-color: #0D304B;
-    border: 1px solid #174B70;
-    padding: 15px;
-    border-radius: 12px;
-}
-
-[data-testid="stMetricLabel"] {
-    color: #AFC9DF;
-}
-
-[data-testid="stMetricValue"] {
-    color: #FFFFFF;
-}
-
-div[data-testid="stPlotlyChart"] {
-    background-color: #0A263D;
-    border-radius: 12px;
-    padding: 8px;
-}
-
-hr {
-    border-color: #24445D;
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-# ==================================================
-# 3. LOAD DATA
-# ==================================================
-DATA_PATH = Path("data/processed/sales_cleaned.csv")
+BASE_DIR = Path(__file__).resolve().parent
+DATA_FILE = BASE_DIR / "data" / "processed" / "sales_cleaned.csv"
 
 @st.cache_data
 def load_data():
-    data = pd.read_csv(DATA_PATH)
-    data["Order Date"] = pd.to_datetime(data["Order Date"])
-    data["Ship Date"] = pd.to_datetime(data["Ship Date"])
-    return data
+    df = pd.read_csv(DATA_FILE)
 
-if not DATA_PATH.exists():
-    st.error("Dataset not found. Check data/processed/sales_cleaned.csv")
+    df["Order Date"] = pd.to_datetime(
+        df["Order Date"], errors="coerce"
+    )
+    df["Ship Date"] = pd.to_datetime(
+        df["Ship Date"], errors="coerce"
+    )
+
+    numeric_columns = [
+        "Sales", "Profit", "Quantity", "Discount"
+    ]
+
+    for column in numeric_columns:
+        df[column] = pd.to_numeric(
+            df[column], errors="coerce"
+        )
+
+    return df
+
+
+try:
+    df = load_data()
+except Exception as error:
+    st.error(f"Unable to load the sales dataset: {error}")
     st.stop()
 
-df = load_data()
 
-# ==================================================
-# 4. SIDEBAR
-# ==================================================
-st.sidebar.markdown("# 📊")
-st.sidebar.markdown("## SALES ANALYTICS")
-st.sidebar.caption("Business Intelligence Dashboard")
-st.sidebar.divider()
+# --------------------------------------------------
+# COLOR THEME AND CUSTOM CSS
+# --------------------------------------------------
 
-st.sidebar.subheader("Dashboard Filters")
+BG_COLOR = "#061B2E"
+CARD_COLOR = "#0D304B"
+CHART_COLOR = "#0A263D"
+ACCENT_COLOR = "#38BDF8"
+TEXT_COLOR = "#FFFFFF"
 
-selected_regions = st.sidebar.multiselect(
-    "Select Region",
-    sorted(df["Region"].dropna().unique()),
-    default=sorted(df["Region"].dropna().unique())
-)
-
-selected_categories = st.sidebar.multiselect(
-    "Select Category",
-    sorted(df["Category"].dropna().unique()),
-    default=sorted(df["Category"].dropna().unique())
-)
-
-selected_segments = st.sidebar.multiselect(
-    "Select Customer Segment",
-    sorted(df["Segment"].dropna().unique()),
-    default=sorted(df["Segment"].dropna().unique())
-)
-
-selected_ship_modes = st.sidebar.multiselect(
-    "Select Ship Mode",
-    sorted(df["Ship Mode"].dropna().unique()),
-    default=sorted(df["Ship Mode"].dropna().unique())
-)
-
-# ==================================================
-# 5. FILTER DATA
-# ==================================================
-filtered_df = df[
-    df["Region"].isin(selected_regions)
-    & df["Category"].isin(selected_categories)
-    & df["Segment"].isin(selected_segments)
-    & df["Ship Mode"].isin(selected_ship_modes)
-].copy()
-
-# ==================================================
-# 6. PROJECT TITLE - ALWAYS AT THE TOP
-# ==================================================
 st.markdown("""
-<div style="
-    padding: 12px 0 8px 0;
-">
-    <h1 style="
+<style>
+    .stApp {
+        background-color: #061B2E;
+        color: white;
+    }
+
+    [data-testid="stSidebar"] {
+        background-color: #073B70;
+    }
+
+    .main-title {
         color: #FFFFFF;
-        font-size: 36px;
-        margin-bottom: 5px;
-    ">
-        📊 Sales Intelligence & Analytics
-    </h1>
-    <p style="
-        color: #AFC9DF;
+        font-size: 34px;
+        font-weight: 800;
+        text-align: center;
+        padding: 12px 0 5px 0;
+    }
+
+    .sub-title {
+        color: #B9D8F0;
+        text-align: center;
         font-size: 15px;
-        margin-top: 0;
-    ">
-        Business Performance | Sales Trends | Product Insights |
-        Customer Analytics
-    </p>
-</div>
+        margin-bottom: 20px;
+    }
+
+    .kpi-card {
+        background-color: #0D304B;
+        border: 1px solid #245477;
+        border-radius: 12px;
+        padding: 18px 12px;
+        text-align: center;
+        min-height: 110px;
+    }
+
+    .kpi-label {
+        color: #B9D8F0;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .kpi-value {
+        color: #38BDF8;
+        font-size: 25px;
+        font-weight: 800;
+        margin-top: 8px;
+    }
+
+    h1, h2, h3 {
+        color: white !important;
+    }
+
+    div[data-testid="stPlotlyChart"] {
+        background-color: #0A263D;
+        border-radius: 10px;
+        padding: 8px;
+    }
+</style>
 """, unsafe_allow_html=True)
 
-st.divider()
 
-# ==================================================
-# 7. TOP DASHBOARD NAVIGATION
-# ==================================================
-st.markdown("### Dashboard Navigation")
+# --------------------------------------------------
+# PROJECT TITLE
+# --------------------------------------------------
+
+st.markdown(
+    '<div class="main-title">📊 Sales Data Analysis & Visualization</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    '<div class="sub-title">Business Intelligence | Sales Performance | Customer Insights</div>',
+    unsafe_allow_html=True
+)
+
+
+# --------------------------------------------------
+# HORIZONTAL NAVIGATION
+# --------------------------------------------------
 
 page = st.radio(
-    "Choose Dashboard",
+    "Dashboard Navigation",
     [
-        "Home",
-        "Sales Analysis",
-        "Product Analysis",
-        "Customer Analysis"
+        "🏠 Home",
+        "📈 Sales Analysis",
+        "📦 Product Analysis",
+        "👥 Customer Analysis"
     ],
     horizontal=True,
     label_visibility="collapsed"
@@ -187,422 +159,512 @@ page = st.radio(
 
 st.divider()
 
-# ==================================================
-# 8. COMMON CALCULATIONS
-# ==================================================
-if filtered_df.empty:
-    st.warning("No records found. Please change your filters.")
-    st.stop()
 
-total_sales = filtered_df["Sales"].sum()
-total_profit = filtered_df["Profit"].sum()
-total_orders = filtered_df["Order ID"].nunique()
-total_customers = filtered_df["Customer ID"].nunique()
-total_quantity = filtered_df["Quantity"].sum()
+# --------------------------------------------------
+# SIDEBAR FILTERS
+# --------------------------------------------------
 
-profit_margin = (
-    total_profit / total_sales * 100 if total_sales else 0
-)
+st.sidebar.title("🔎 Dashboard Filters")
 
-chart_theme = "plotly_dark"
+regions = ["All"] + sorted(df["Region"].dropna().unique().tolist())
+categories = ["All"] + sorted(df["Category"].dropna().unique().tolist())
+segments = ["All"] + sorted(df["Segment"].dropna().unique().tolist())
+ship_modes = ["All"] + sorted(df["Ship Mode"].dropna().unique().tolist())
 
-# ==================================================
-# 9. HOME DASHBOARD
-# ==================================================
-if page == "Home":
+selected_region = st.sidebar.selectbox("Select Region", regions)
+selected_category = st.sidebar.selectbox("Select Category", categories)
+selected_segment = st.sidebar.selectbox("Select Customer Segment", segments)
+selected_ship_mode = st.sidebar.selectbox("Select Ship Mode", ship_modes)
 
-    st.header("🏠 Home Dashboard")
-    st.caption("Overall Business Performance Overview")
+filtered_df = df.copy()
 
-    k1, k2, k3, k4, k5, k6 = st.columns(6)
+if selected_region != "All":
+    filtered_df = filtered_df[
+        filtered_df["Region"] == selected_region
+    ]
 
-    k1.metric("💰 Total Sales", f"${total_sales:,.0f}")
-    k2.metric("📈 Total Profit", f"${total_profit:,.0f}")
-    k3.metric("🛒 Total Orders", f"{total_orders:,}")
-    k4.metric("👥 Customers", f"{total_customers:,}")
-    k5.metric("📦 Quantity Sold", f"{total_quantity:,}")
-    k6.metric("🎯 Profit Margin", f"{profit_margin:.2f}%")
+if selected_category != "All":
+    filtered_df = filtered_df[
+        filtered_df["Category"] == selected_category
+    ]
+
+if selected_segment != "All":
+    filtered_df = filtered_df[
+        filtered_df["Segment"] == selected_segment
+    ]
+
+if selected_ship_mode != "All":
+    filtered_df = filtered_df[
+        filtered_df["Ship Mode"] == selected_ship_mode
+    ]
+
+st.sidebar.divider()
+st.sidebar.caption("Sales Data Analysis Project")
+
+
+# --------------------------------------------------
+# KPI FUNCTION
+# --------------------------------------------------
+
+def show_kpi(label, value):
+    st.markdown(
+        f"""
+        <div class="kpi-card">
+            <div class="kpi-label">{label}</div>
+            <div class="kpi-value">{value}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def show_kpis(data):
+    total_sales = data["Sales"].sum()
+    total_profit = data["Profit"].sum()
+    total_orders = data["Order ID"].nunique()
+    total_customers = data["Customer ID"].nunique()
+    total_quantity = data["Quantity"].sum()
+
+    profit_margin = (
+        (total_profit / total_sales) * 100
+        if total_sales else 0
+    )
+
+    kpis = [
+        ("Total Sales", f"${total_sales:,.2f}"),
+        ("Total Profit", f"${total_profit:,.2f}"),
+        ("Total Orders", f"{total_orders:,}"),
+        ("Total Customers", f"{total_customers:,}"),
+        ("Quantity Sold", f"{total_quantity:,}"),
+        ("Profit Margin", f"{profit_margin:.2f}%")
+    ]
+
+    columns = st.columns(6)
+
+    for column, (label, value) in zip(columns, kpis):
+        with column:
+            show_kpi(label, value)
+
+
+# --------------------------------------------------
+# CHART THEME
+# --------------------------------------------------
+
+def style_chart(fig, title):
+    fig.update_layout(
+        title=title,
+        template="plotly_dark",
+        paper_bgcolor=CHART_COLOR,
+        plot_bgcolor=CHART_COLOR,
+        font=dict(color=TEXT_COLOR),
+        title_x=0.03,
+        margin=dict(l=20, r=20, t=55, b=30)
+    )
+    return fig
+
+
+# --------------------------------------------------
+# HOME DASHBOARD
+# --------------------------------------------------
+
+if page == "🏠 Home":
+
+    st.header("🏠 Business Overview")
+
+    show_kpis(filtered_df)
 
     st.divider()
 
-    filtered_df["Order Month"] = (
-        filtered_df["Order Date"].dt.to_period("M").astype(str)
-    )
-
-    monthly = (
-        filtered_df.groupby("Order Month", as_index=False)
-        .agg(Sales=("Sales", "sum"), Profit=("Profit", "sum"))
-    )
-
-    # ROW 1
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Monthly Sales Trend")
+        monthly = (
+            filtered_df.dropna(subset=["Order Date"])
+            .assign(Month=lambda x: x["Order Date"].dt.to_period("M").astype(str))
+            .groupby("Month", as_index=False)["Sales"]
+            .sum()
+        )
 
         fig = px.line(
             monthly,
-            x="Order Month",
+            x="Month",
             y="Sales",
-            markers=True,
-            template=chart_theme,
-            color_discrete_sequence=["#00C2FF"]
+            markers=True
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Monthly Sales Trend"),
+            width="stretch"
+        )
 
     with col2:
-        st.subheader("Sales by Category")
-
         category_sales = (
-            filtered_df.groupby("Category", as_index=False)["Sales"].sum()
+            filtered_df.groupby("Category", as_index=False)["Sales"]
+            .sum()
         )
 
         fig = px.bar(
             category_sales,
             x="Category",
             y="Sales",
-            color="Category",
-            template=chart_theme
+            color="Category"
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Sales by Category"),
+            width="stretch"
+        )
 
-    # ROW 2
-    col1, col2 = st.columns(2)
+    col3, col4 = st.columns(2)
 
-    with col1:
-        st.subheader("Top 10 States by Sales")
-
+    with col3:
         state_sales = (
             filtered_df.groupby("State", as_index=False)["Sales"]
             .sum()
             .nlargest(10, "Sales")
-            .sort_values("Sales")
         )
 
         fig = px.bar(
             state_sales,
             x="Sales",
             y="State",
-            orientation="h",
-            template=chart_theme,
-            color="Sales",
-            color_continuous_scale="Blues"
+            orientation="h"
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Top 10 States by Sales"),
+            width="stretch"
+        )
 
-    with col2:
-        st.subheader("Profit by Region")
-
+    with col4:
         region_profit = (
-            filtered_df.groupby("Region", as_index=False)["Profit"].sum()
+            filtered_df.groupby("Region", as_index=False)["Profit"]
+            .sum()
         )
 
-        fig = px.bar(
+        fig = px.pie(
             region_profit,
-            x="Region",
-            y="Profit",
-            color="Region",
-            template=chart_theme
+            names="Region",
+            values="Profit",
+            hole=0.45
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Profit by Region"),
+            width="stretch"
+        )
 
-    # ROW 3
-    col1, col2 = st.columns(2)
+    col5, col6 = st.columns(2)
 
-    with col1:
-        st.subheader("Customer Segment Distribution")
-
+    with col5:
         segment_sales = (
-            filtered_df.groupby("Segment", as_index=False)["Sales"].sum()
+            filtered_df.groupby("Segment", as_index=False)["Sales"]
+            .sum()
         )
 
         fig = px.pie(
             segment_sales,
             names="Segment",
             values="Sales",
-            hole=0.5,
-            template=chart_theme
+            hole=0.45
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Customer Segment Distribution"),
+            width="stretch"
+        )
 
-    with col2:
-        st.subheader("Top 10 Products by Sales")
-
+    with col6:
         top_products = (
             filtered_df.groupby("Product Name", as_index=False)["Sales"]
             .sum()
             .nlargest(10, "Sales")
-            .sort_values("Sales")
         )
 
         fig = px.bar(
             top_products,
             x="Sales",
             y="Product Name",
-            orientation="h",
-            template=chart_theme
+            orientation="h"
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Top 10 Products"),
+            width="stretch"
+        )
 
 
-# ==================================================
-# 10. SALES ANALYSIS DASHBOARD
-# ==================================================
-elif page == "Sales Analysis":
+# --------------------------------------------------
+# SALES ANALYSIS
+# --------------------------------------------------
 
-    st.header("📈 Sales Analysis")
-    st.caption("Revenue Trends and Regional Sales Performance")
+elif page == "📈 Sales Analysis":
 
-    c1, c2, c3 = st.columns(3)
+    st.header("📈 Sales Performance Analysis")
 
-    c1.metric("Total Revenue", f"${total_sales:,.0f}")
-    c2.metric(
-        "Average Order Value",
-        f"${total_sales / total_orders:,.2f}" if total_orders else "$0"
-    )
-    c3.metric("Total Profit", f"${total_profit:,.0f}")
+    show_kpis(filtered_df)
 
     st.divider()
 
-    filtered_df["Order Month"] = (
-        filtered_df["Order Date"].dt.to_period("M").astype(str)
-    )
-
-    monthly = (
-        filtered_df.groupby("Order Month", as_index=False)
-        .agg(Sales=("Sales", "sum"), Profit=("Profit", "sum"))
-    )
-
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Monthly Revenue Trend")
+        monthly = (
+            filtered_df.dropna(subset=["Order Date"])
+            .assign(Month=lambda x: x["Order Date"].dt.to_period("M").astype(str))
+            .groupby("Month", as_index=False)[["Sales", "Profit"]]
+            .sum()
+        )
+
         fig = px.line(
-            monthly, x="Order Month", y="Sales",
-            markers=True, template=chart_theme
+            monthly,
+            x="Month",
+            y=["Sales", "Profit"],
+            markers=True
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Monthly Sales and Profit Trend"),
+            width="stretch"
+        )
 
     with col2:
-        st.subheader("Monthly Profit Trend")
-        fig = px.bar(
-            monthly, x="Order Month", y="Profit",
-            template=chart_theme
-        )
-        st.plotly_chart(fig, width="stretch")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("Sales by Region")
         region_sales = (
-            filtered_df.groupby("Region", as_index=False)["Sales"].sum()
+            filtered_df.groupby("Region", as_index=False)["Sales"]
+            .sum()
         )
-        fig = px.pie(
-            region_sales, names="Region", values="Sales",
-            hole=0.45, template=chart_theme
-        )
-        st.plotly_chart(fig, width="stretch")
 
-    with col2:
-        st.subheader("Top 10 States by Revenue")
+        fig = px.bar(
+            region_sales,
+            x="Region",
+            y="Sales",
+            color="Region"
+        )
+        st.plotly_chart(
+            style_chart(fig, "Regional Sales Performance"),
+            width="stretch"
+        )
+
+    col3, col4 = st.columns(2)
+
+    with col3:
         state_sales = (
             filtered_df.groupby("State", as_index=False)["Sales"]
-            .sum().nlargest(10, "Sales")
+            .sum()
+            .nlargest(10, "Sales")
         )
+
         fig = px.bar(
-            state_sales, x="Sales", y="State",
-            orientation="h", template=chart_theme
+            state_sales,
+            x="Sales",
+            y="State",
+            orientation="h"
         )
-        st.plotly_chart(fig, width="stretch")
-
-    st.subheader("Sales by Shipping Mode")
-    ship_sales = (
-        filtered_df.groupby("Ship Mode", as_index=False)["Sales"].sum()
-    )
-    fig = px.bar(
-        ship_sales, x="Ship Mode", y="Sales",
-        color="Ship Mode", template=chart_theme
-    )
-    st.plotly_chart(fig, width="stretch")
-
-
-# ==================================================
-# 11. PRODUCT ANALYSIS DASHBOARD
-# ==================================================
-elif page == "Product Analysis":
-
-    st.header("📦 Product Analysis")
-    st.caption("Category, Sub-Category and Product Performance")
-
-    product_data = (
-        filtered_df.groupby("Product Name", as_index=False)
-        .agg(
-            Sales=("Sales", "sum"),
-            Profit=("Profit", "sum"),
-            Quantity=("Quantity", "sum")
+        st.plotly_chart(
+            style_chart(fig, "Top 10 States by Sales"),
+            width="stretch"
         )
-    )
 
-    category_data = (
-        filtered_df.groupby("Category", as_index=False)
-        .agg(Sales=("Sales", "sum"), Profit=("Profit", "sum"))
-    )
+    with col4:
+        shipping = (
+            filtered_df.groupby("Ship Mode", as_index=False)["Sales"]
+            .sum()
+        )
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Product Sales", f"${total_sales:,.0f}")
-    c2.metric("Units Sold", f"{total_quantity:,}")
-    c3.metric("Product Profit", f"${total_profit:,.0f}")
+        fig = px.pie(
+            shipping,
+            names="Ship Mode",
+            values="Sales",
+            hole=0.4
+        )
+        st.plotly_chart(
+            style_chart(fig, "Sales by Shipping Mode"),
+            width="stretch"
+        )
+
+
+# --------------------------------------------------
+# PRODUCT ANALYSIS
+# --------------------------------------------------
+
+elif page == "📦 Product Analysis":
+
+    st.header("📦 Product Performance Analysis")
+
+    show_kpis(filtered_df)
 
     st.divider()
 
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Sales by Category")
-        fig = px.bar(
-            category_data, x="Category", y="Sales",
-            color="Category", template=chart_theme
+        category = (
+            filtered_df.groupby("Category", as_index=False)
+            [["Sales", "Profit"]].sum()
         )
-        st.plotly_chart(fig, width="stretch")
+
+        fig = px.bar(
+            category,
+            x="Category",
+            y=["Sales", "Profit"],
+            barmode="group"
+        )
+        st.plotly_chart(
+            style_chart(fig, "Category-wise Sales and Profit"),
+            width="stretch"
+        )
 
     with col2:
-        st.subheader("Profit by Category")
-        fig = px.bar(
-            category_data, x="Category", y="Profit",
-            color="Category", template=chart_theme
-        )
-        st.plotly_chart(fig, width="stretch")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("Sub-Category Performance")
         subcategory = (
-            filtered_df.groupby("Sub-Category", as_index=False)["Sales"]
-            .sum().sort_values("Sales")
+            filtered_df.groupby("Sub-Category", as_index=False)
+            ["Sales"].sum()
+            .sort_values("Sales", ascending=False)
         )
-        fig = px.bar(
-            subcategory, x="Sales", y="Sub-Category",
-            orientation="h", template=chart_theme
-        )
-        st.plotly_chart(fig, width="stretch")
 
-    with col2:
-        st.subheader("Top 10 Products")
-        top_products = (
-            product_data.nlargest(10, "Sales").sort_values("Sales")
-        )
         fig = px.bar(
-            top_products, x="Sales", y="Product Name",
-            orientation="h", template=chart_theme
+            subcategory,
+            x="Sales",
+            y="Sub-Category",
+            orientation="h"
         )
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(
+            style_chart(fig, "Sub-Category Sales Performance"),
+            width="stretch"
+        )
 
-    st.subheader("Product Performance Details")
-    st.dataframe(
-        product_data.sort_values("Sales", ascending=False),
+    top_products = (
+        filtered_df.groupby("Product Name", as_index=False)
+        [["Sales", "Profit", "Quantity"]].sum()
+        .nlargest(10, "Sales")
+    )
+
+    fig = px.bar(
+        top_products,
+        x="Sales",
+        y="Product Name",
+        orientation="h",
+        color="Profit"
+    )
+
+    st.plotly_chart(
+        style_chart(fig, "Top 10 Products by Sales"),
         width="stretch"
     )
 
+    st.subheader("Product Details")
+    st.dataframe(
+        top_products,
+        width="stretch",
+        hide_index=True
+    )
 
-# ==================================================
-# 12. CUSTOMER ANALYSIS DASHBOARD
-# ==================================================
-elif page == "Customer Analysis":
 
-    st.header("👥 Customer Analysis")
-    st.caption("Customer Segments, Purchasing Behaviour and Insights")
+# --------------------------------------------------
+# CUSTOMER ANALYSIS
+# --------------------------------------------------
 
-    customer_data = (
+elif page == "👥 Customer Analysis":
+
+    st.header("👥 Customer Insights & Analysis")
+
+    show_kpis(filtered_df)
+
+    st.divider()
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        segment = (
+            filtered_df.groupby("Segment", as_index=False)
+            ["Sales"].sum()
+        )
+
+        fig = px.pie(
+            segment,
+            names="Segment",
+            values="Sales",
+            hole=0.45
+        )
+
+        st.plotly_chart(
+            style_chart(fig, "Sales by Customer Segment"),
+            width="stretch"
+        )
+
+    with col2:
+        customer_orders = (
+            filtered_df.groupby("Segment", as_index=False)
+            .agg(Orders=("Order ID", "nunique"))
+        )
+
+        fig = px.bar(
+            customer_orders,
+            x="Segment",
+            y="Orders",
+            color="Segment"
+        )
+
+        st.plotly_chart(
+            style_chart(fig, "Orders by Customer Segment"),
+            width="stretch"
+        )
+
+    top_customers = (
         filtered_df.groupby(
-            ["Customer ID", "Customer Name", "Segment"],
+            ["Customer ID", "Customer Name"],
             as_index=False
         )
         .agg(
             Sales=("Sales", "sum"),
-            Orders=("Order ID", "nunique"),
-            Quantity=("Quantity", "sum"),
-            Profit=("Profit", "sum")
+            Profit=("Profit", "sum"),
+            Orders=("Order ID", "nunique")
         )
+        .nlargest(10, "Sales")
     )
 
-    c1, c2, c3 = st.columns(3)
+    col3, col4 = st.columns(2)
 
-    c1.metric("Total Customers", f"{total_customers:,}")
-    c2.metric("Customer Sales", f"${total_sales:,.0f}")
-    c3.metric(
-        "Average Customer Sales",
-        f"${total_sales / total_customers:,.2f}"
-        if total_customers else "$0"
-    )
-
-    st.divider()
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("Sales by Customer Segment")
-        segment_sales = (
-            filtered_df.groupby("Segment", as_index=False)["Sales"].sum()
-        )
-        fig = px.pie(
-            segment_sales, names="Segment", values="Sales",
-            hole=0.5, template=chart_theme
-        )
-        st.plotly_chart(fig, width="stretch")
-
-    with col2:
-        st.subheader("Orders by Customer Segment")
-        segment_orders = (
-            filtered_df.groupby("Segment", as_index=False)["Order ID"]
-            .nunique()
-        )
+    with col3:
         fig = px.bar(
-            segment_orders, x="Segment", y="Order ID",
-            color="Segment", template=chart_theme
+            top_customers,
+            x="Sales",
+            y="Customer Name",
+            orientation="h"
         )
-        st.plotly_chart(fig, width="stretch")
 
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("Top 10 Customers by Sales")
-        top_customers = (
-            customer_data.nlargest(10, "Sales").sort_values("Sales")
+        st.plotly_chart(
+            style_chart(fig, "Top 10 Customers by Sales"),
+            width="stretch"
         )
-        fig = px.bar(
-            top_customers, x="Sales", y="Customer Name",
-            orientation="h", template=chart_theme
-        )
-        st.plotly_chart(fig, width="stretch")
 
-    with col2:
-        st.subheader("Customer Sales vs Profit")
+    with col4:
         fig = px.scatter(
-            customer_data,
+            filtered_df,
             x="Sales",
             y="Profit",
             color="Segment",
-            size="Orders",
-            hover_name="Customer Name",
-            template=chart_theme
+            hover_data=["Customer Name"]
         )
-        st.plotly_chart(fig, width="stretch")
 
-    st.subheader("Customer Details")
+        st.plotly_chart(
+            style_chart(fig, "Customer Sales vs Profit"),
+            width="stretch"
+        )
+
+    st.subheader("Top Customer Details")
+
     st.dataframe(
-        customer_data.sort_values("Sales", ascending=False),
-        width="stretch"
+        top_customers,
+        width="stretch",
+        hide_index=True
     )
 
 
-# ==================================================
-# 13. FOOTER
-# ==================================================
+# --------------------------------------------------
+# FOOTER
+# --------------------------------------------------
+
 st.divider()
 
-st.caption(
-    "Sales Intelligence & Analytics | "
-    "Python | Pandas | PostgreSQL | Plotly | Streamlit"
+st.markdown(
+    """
+    <div style="text-align:center; color:#B9D8F0; padding:10px;">
+        Sales Data Analysis & Visualization |
+        Built with Python, Streamlit, Pandas and Plotly
+    </div>
+    """,
+    unsafe_allow_html=True
 )
