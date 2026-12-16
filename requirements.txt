@@ -1,6 +1,4 @@
-@"
 streamlit
 pandas
 numpy
 plotly
-"@ | Set-Content requirements.txt
