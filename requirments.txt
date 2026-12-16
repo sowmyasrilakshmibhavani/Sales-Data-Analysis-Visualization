@@ -1,5 +1,6 @@
-
+@"
 streamlit
 pandas
 numpy
-plotly==6.5.0
+plotly
+"@ | Set-Content requirements.txt
